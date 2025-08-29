@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Orientation Feature App</title>
+<style>
+  /* Mobile-first responsive styling */
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f0f4f8;
+    color: #333;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    justify-content: center;
+    align-items: center;
+    padding: 1rem;
+    box-sizing: border-box;
+  }
+  h1 {
+    margin-bottom: 0.5rem;
+    font-size: 1.5rem;
+  }
+  #feature-container {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    padding: 1.5rem;
+    width: 100%;
+    max-width: 400px;
+    text-align: center;
+  }
+  button, input[type="number"] {
+    font-size: 1rem;
+    padding: 0.5rem 1rem;
+    margin: 0.5rem 0.25rem;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+  }
+  button {
+    background-color: #0078d7;
+    color: white;
+    border: none;
+    cursor: pointer;
+  }
+  button:disabled {
+    background-color: #a0a0a0;
+    cursor: not-allowed;
+  }
+  #time-display {
+    font-size: 2rem;
+    margin: 1rem 0;
+    font-weight: bold;
+  }
+  #weather-info {
+    font-size: 1.1rem;
+  }
+  #error-message {
+    color: red;
+    margin-top: 1rem;
+  }
+</style>
+</head>
+<body>
+
+<div id="feature-container">
+  <h1 id="feature-title">Detecting Orientation...</h1>
+  <div id="feature-content">
+    <!-- Dynamic content goes here -->
+  </div>
+  <div id="error-message"></div>
+</div>
+
+<script>
+  // API key for OpenWeatherMap (replace with your own key)
+  const OPENWEATHER_API_KEY = "YOUR_OPENWEATHERMAP_API_KEY";
+
+  // Elements
+  const featureTitle = document.getElementById('feature-title');
+  const featureContent = document.getElementById('feature-content');
+  const errorMessage = document.getElementById('error-message');
+
+  // State variables for timers and stopwatch
+  let alarmInterval = null;
+  let timerInterval = null;
+  let stopwatchInterval = null;
+  let stopwatchStartTime = null;
+  let stopwatchElapsed = 0;
+  let timerRemaining = 0;
+
+  // Utility: Format seconds to HH:MM:SS
+  function formatTime(seconds) {
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+    return [
+      hrs > 0 ? String(hrs).padStart(2, '0') : null,
+      String(mins).padStart(2, '0'),
+      String(secs).padStart(2, '0')
+    ].filter(Boolean).join(':');
+  }
+
+  // Clear all intervals and reset content
+  function clearAllIntervals() {
+    if (alarmInterval) {
+      clearInterval(alarmInterval);
+      alarmInterval = null;
+    }
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    if (stopwatchInterval) {
+      clearInterval(stopwatchInterval);
+      stopwatchInterval = null;
+    }
+    stopwatchStartTime = null;
+    stopwatchElapsed = 0;
+    timerRemaining = 0;
+  }
+
+  // Feature: Alarm Clock (Portrait Upright)
+  function showAlarmClock() {
+    clearAllIntervals();
+    featureTitle.textContent = "Alarm Clock (Portrait Upright)";
+    featureContent.innerHTML = `
+      <div id="time-display"></div>
+      <label for="alarm-time">Set Alarm (HH:MM, 24h):</label><br/>
+      <input type="time" id="alarm-time" />
+      <br/>
+      <button id="set-alarm-btn">Set Alarm</button>
+      <div id="alarm-status" style="margin-top:1rem; font-weight:bold;"></div>
+    `;
+
+    const timeDisplay = document.getElementById('time-display');
+    const alarmInput = document.getElementById('alarm-time');
+    const setAlarmBtn = document.getElementById('set-alarm-btn');
+    const alarmStatus = document.getElementById('alarm-status');
+
+    // Update current time every second
+    function updateTime() {
+      const now = new Date();
+      timeDisplay.textContent = now.toLocaleTimeString();
+    }
+    updateTime();
+    alarmInterval = setInterval(updateTime, 1000);
+
+    let alarmTime = null;
+    let alarmTriggered = false;
+
+    setAlarmBtn.addEventListener('click', () => {
+      if (!alarmInput.value) {
+        alarmStatus.textContent = "Please select a valid time.";
+        return;
+      }
+      alarmTime = alarmInput.value;
+      alarmStatus.textContent = `Alarm set for ${alarmTime}`;
+      alarmTriggered = false;
+    });
+
+    // Check alarm every second
+    function checkAlarm() {
+      if (!alarmTime || alarmTriggered) return;
+      const now = new Date();
+      const nowStr = now.toTimeString().slice(0,5);
+      if (nowStr === alarmTime) {
+        alarmTriggered = true;
+        alarmStatus.textContent = "⏰ Alarm ringing!";
+        // Play beep sound
+        beepSound();
+      }
+    }
+    setInterval(checkAlarm, 1000);
+  }
+
+  // Feature: Timer (Portrait Upside Down)
+  function showTimer() {
+    clearAllIntervals();
+    featureTitle.textContent = "Timer (Portrait Upside Down)";
+    featureContent.innerHTML = `
+      <div id="time-display">00:00</div>
+      <label for="timer-minutes">Set Timer (minutes):</label><br/>
+      <input type="number" id="timer-minutes" min="1" max="120" value="1" />
+      <br/>
+      <button id="start-timer-btn">Start Timer</button>
+      <button id="stop-timer-btn" disabled>Stop Timer</button>
+      <div id="timer-status" style="margin-top:1rem; font-weight:bold;"></div>
+    `;
+
+    const timeDisplay = document.getElementById('time-display');
+    const timerInput = document.getElementById('timer-minutes');
+    const startBtn = document.getElementById('start-timer-btn');
+    const stopBtn = document.getElementById('stop-timer-btn');
+    const timerStatus = document.getElementById('timer-status');
+
+    function updateTimerDisplay(seconds) {
+      timeDisplay.textContent = formatTime(seconds);
+    }
+
+    startBtn.addEventListener('click', () => {
+      const minutes = parseInt(timerInput.value);
+      if (isNaN(minutes) || minutes <= 0) {
+        timerStatus.textContent = "Please enter a valid number of minutes.";
+        return;
+      }
+      timerRemaining = minutes * 60;
+      updateTimerDisplay(timerRemaining);
+      timerStatus.textContent = "Timer running...";
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+
+      timerInterval = setInterval(() => {
+        timerRemaining--;
+        updateTimerDisplay(timerRemaining);
+        if (timerRemaining <= 0) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          timerStatus.textContent = "⏰ Timer finished!";
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+          beepSound();
+        }
+      }, 1000);
+    });
+
+    stopBtn.addEventListener('click', () => {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        timerStatus.textContent = "Timer stopped.";
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+      }
+    });
+
+    updateTimerDisplay(0);
+  }
+
+  // Feature: Stopwatch (Landscape Right-Side Up)
+  function showStopwatch() {
+    clearAllIntervals();
+    featureTitle.textContent = "Stopwatch (Landscape Right-Side Up)";
+    featureContent.innerHTML = `
+      <div id="time-display">00:00:00</div>
+      <button id="start-stopwatch-btn">Start</button>
+      <button id="stop-stopwatch-btn" disabled>Stop</button>
+      <button id="reset-stopwatch-btn" disabled>Reset</button>
+    `;
+
+    const timeDisplay = document.getElementById('time-display');
+    const startBtn = document.getElementById('start-stopwatch-btn');
+    const stopBtn = document.getElementById('stop-stopwatch-btn');
+    const resetBtn = document.getElementById('reset-stopwatch-btn');
+
+    function updateStopwatch() {
+      const now = Date.now();
+      const elapsed = stopwatchElapsed + (now - stopwatchStartTime);
+      timeDisplay.textContent = formatTime(Math.floor(elapsed / 1000));
+    }
+
+    startBtn.addEventListener('click', () => {
+      stopwatchStartTime = Date.now();
+      stopwatchInterval = setInterval(updateStopwatch, 250);
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      resetBtn.disabled = true;
+    });
+
+    stopBtn.addEventListener('click', () => {
+      clearInterval(stopwatchInterval);
+      stopwatchInterval = null;
+      stopwatchElapsed += Date.now() - stopwatchStartTime;
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      resetBtn.disabled = false;
+    });
+
+    resetBtn.addEventListener('click', () => {
+      stopwatchElapsed = 0;
+      timeDisplay.textContent = "00:00:00";
+      resetBtn.disabled = true;
+    });
+  }
+
+  // Feature: Weather of the Day (Landscape Left-Side Up)
+  function showWeather() {
+    clearAllIntervals();
+    featureTitle.textContent = "Weather of the Day (Landscape Left-Side Up)";
+    featureContent.innerHTML = `
+      <div id="weather-info">Loading weather...</div>
+    `;
+
+    const weatherInfo = document.getElementById('weather-info');
+    errorMessage.textContent = "";
+
+    // Use Geolocation API to get user's location
+    if (!navigator.geolocation) {
+      weatherInfo.textContent = "Geolocation is not supported by your browser.";
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(success, error);
+
+    function success(position) {
+      const lat = position.coords.latitude;
+      const lon = position.coords.longitude;
+
+      fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${OPENWEATHER_API_KEY}&units=metric`)
+        .then(response => {
+          if (!response.ok) throw new Error("Weather API error");
+          return response.json();
+        })
+        .then(data => {
+          const temp = data.main.temp.toFixed(1);
+          const desc = data.weather[0].description;
+          const city = data.name;
+          const icon = data.weather[0].icon;
+          weatherInfo.innerHTML = `
+            <h2>${city}</h2>
+            <img src="https://openweathermap.org/img/wn/${icon}@2x.png" alt="${desc}" />
+            <p style="text-transform: capitalize;">${desc}</p>
+            <p><strong>${temp} °C</strong></p>
+          `;
+        })
+        .catch(() => {
+          weatherInfo.textContent = "Failed to fetch weather data.";
+        });
+    }
+
+    function error() {
+      weatherInfo.textContent = "Unable to retrieve your location.";
+    }
+  }
+
+  // Beep sound for alarm/timer
+  function beepSound() {
+    try {
+      const context = new AudioContext();
+      const oscillator = context.createOscillator();
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(1000, context.currentTime);
+      oscillator.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 1);
+    } catch (e) {
+      // AudioContext not supported or user gesture required
+      console.log("Beep sound not supported.");
+    }
+  }
+
+  // Detect orientation and call appropriate feature
+  function detectOrientation() {
+    // window.orientation is deprecated, use screen.orientation.angle if available
+    let angle = 0;
+    if (screen.orientation && typeof screen.orientation.angle === 'number') {
+      angle = screen.orientation.angle;
+    } else if (typeof window.orientation === 'number') {
+      angle = window.orientation;
+    }
+
+    // Normalize angle to 0, 90, 180, 270
+    angle = ((angle % 360) + 360) % 360;
+
+    // Determine portrait or landscape and upright or upside down
+    const isPortrait = window.innerHeight > window.innerWidth;
+
+    // Logic based on problem statement:
+    // Portrait Upright (0° or 180° with upright): Alarm Clock
+    // Portrait Upside Down (180°): Timer
+    // Landscape Right-Side Up (90°): Stopwatch
+    // Landscape Left-Side Up (270°): Weather of the Day
+
+    // Because orientation angles can vary by device, we use angle and aspect ratio
+
+    if (isPortrait) {
+      if (angle === 0) {
+        showAlarmClock();
+      } else if (angle === 180) {
+        showTimer();
+      } else {
+        // Fallback for other angles in portrait
+        featureTitle.textContent = "Portrait Mode - Unknown Orientation";
+        featureContent.innerHTML = "<p>Rotate device upright or upside down.</p>";
+      }
+    } else {
+      if (angle === 90) {
+        showStopwatch();
+      } else if (angle === 270) {
+        showWeather();
+      } else {
+        // Fallback for other angles in landscape
+        featureTitle.textContent = "Landscape Mode - Unknown Orientation";
+        featureContent.innerHTML = "<p>Rotate device right-side up or left-side up.</p>";
+      }
+    }
+  }
+
+  // Initial detection
+  detectOrientation();
+
+  // Listen for orientation changes
+  window.addEventListener('orientationchange', () => {
+    clearAllIntervals();
+    detectOrientation();
+  });
+
+  // Also listen for resize (some browsers don't fire orientationchange)
+  window.addEventListener('resize', () => {
+    clearAllIntervals();
+    detectOrientation();
+  });
+</script>
+
+</body>
+</html>
